@@ -60,6 +60,8 @@ void InstallAll(const char* how) {
     PatchClanSelect_Install();
     PatchUnitVoices_Install();
     PatchMinimap_Install();
+    PatchPathCost_Install();
+    PatchNotice_Install();
     PatchBattle_Install();
     PatchBattleRules_Install();
     PatchAltMove_Install();

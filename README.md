@@ -32,7 +32,7 @@ installs its own hooks when the launcher (`shogun2.exe`) asks the engine for its
 after the engine is fully loaded and before it runs any code, so the hooks are in place for the first
 window the game creates.
 
-## Patches in this build (0.9.0)
+## Patches in this build (0.9.1)
 
 | Key in `tws2fix.ini` | Default | What it does |
 | --- | --- | --- |
@@ -45,6 +45,8 @@ window the game creates.
 | `clan_select_exact` | on | The campaign selection screen finds a clicked button's clan with `FUN_1101a930`: it takes the button's name after its first `_` (`button_nasu` → `nasu`) and returns the first clan, in alphabetical key order, whose key *contains* that text. A clan whose key sits inside a longer key that sorts before it can never be started from its own button: with Expanded Japan's Hokkaido pack, Nasu's button started a Menasunkur campaign. The button name arrives as the engine's UTF-8 string and the clan keys are UTF-16. The patch wraps the function: the game's search runs as before, and if a clan's key is exactly the button's text, that clan is returned instead. Without an exact match nothing changes. Checked against the real engine under Wine with a test clan list (`test/clan_select_check.cpp`): unpatched, `button_nasu` returns Menasunkur; patched, every button returns its own clan. Entry bytes checked, verified build only. |
 | `minimap_area` | auto | Campaign minimap on enlarged maps: the minimap uses the map's theatre box when it differs from CA's. See "Campaign minimap on enlarged maps" below. |
 | `s2fix_compat` | on | Works alongside DudeCmonMan's s2fix: gives way to its borderless mode and cursor clip, and leaves alone the window functions its borderless mode needs. See "Using it with s2fix" below. |
+| `path_cost_cell_scale` | on | Path search on enlarged maps. See "Path search on enlarged maps" below. |
+| `mod_notice_hide` | on | A mod can show a notice only to players without this library (Expanded Japan's "install the TWS2 Fixing project" box on the main menu) by naming its UI component `tws2fix_hide…`. With this on, such components stay hidden: the engine's "must this component stay hidden" test (`FUN_10fa0f50`, which hides the multiplayer chat panels) also answers yes for those names. Confirmed in game. |
 | `vram_mb` | 0 (off) | Overrides the video-memory total the renderer budgets its textures from. The engine has a debug variable `force_total_video_memory` that replaces the device query when non-zero; this writes the configured figure (MB, max 4095) into it before the device is created. A 32-bit process is usually told ~2.9 GB whatever the card. |
 | `log` | on | Writes `tws2fix.log`. Keep it on while testing; it records every window the engine creates and every patch applied. |
 
@@ -70,6 +72,12 @@ replays only** — a changed simulation desyncs multiplayer. `battle_fixes=0` tu
 | `fix_single_unit_group` | G, Ctrl+G and Ctrl+number refuse a single unit; the fix lets one unit form a soft or locked group. |
 | `fix_guard_mode` | Missile units in guard mode chase a target that left their range and keep shooting at shattered units. |
 | `fix_kneel_fire` | Fall of the Samurai: units with Kneel Fire on refuse every move order. |
+
+### Path search on enlarged maps (new in 0.9.1, `path_cost_cell_scale`)
+
+`src/patch_pathcost.cpp`, written in the Expanded Japan 200% map work. Every campaign path search prices its steps with `FUN_1077ec90`. An ordinary step between cells costs 2 per cell (CA's 2.0-unit cell size, hard-coded), but the first step (from the unit to the next cell's centre) and the last step (to the clicked point) are priced by true distance, the last with a formula that only holds within about 3 units. On a 4.0-unit grid (the 200% map) the first and last steps then cost twice as much per unit as the rest, and routes swing wide before the destination or start off sideways. The patch scales those two steps' offsets by 2.0 / cell size before the engine's own formulas run, so the search behaves as on a 2.0-unit grid. The cell size comes from the movement-grid hook of `movement_cell_size=auto`. On CA's maps nothing changes, bit for bit.
+
+Searches shorter than one cell keep the game's own prices (`FUN_1080a700` entry and exit hooked). After a won castle battle the attacker's short walk into the castle must start with a zero-length leg. Re-priced, it could take a route through another cell edge, and the army met the castle again and started a battle against an empty castle: the AI attacked again and again, or the game crashed (`empire.retail+0x6A1523`). With the short-search rule, every castle taken in the test turns was occupied normally.
 
 ### Campaign minimap on enlarged maps (new in 0.9.0, `minimap_area`)
 
@@ -179,6 +187,8 @@ Linux cross-build: `apt install gcc-mingw-w64-i686 g++-mingw-w64-i686` then `./b
 - `src/patch_battlerules.cpp` — AI difficulty accuracy, firing-sound selection and fear stacking
 - `src/patch_unitvoices.cpp` — European voice set for listed unit keys
 - `src/patch_minimap.cpp` — campaign minimap area from the map's theatre box
+- `src/patch_pathcost.cpp` — path search step costs on enlarged maps
+- `src/patch_notice.cpp` — hiding mods' "install this library" notices
 - `src/patch_movecell.cpp` — movement range on rescaled campaign maps
 - `src/patch_altinput.cpp`, `src/patch_altmove.cpp` — Alt group-move (input swap and block placement)
 - `src/patch_uidiag.cpp` — diagnostics for the battle drag-selection box

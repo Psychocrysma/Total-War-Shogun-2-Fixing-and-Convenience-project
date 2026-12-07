@@ -111,6 +111,7 @@ void* __fastcall my_GridCtor(void* self, void* edx, uint32_t a, void* b, void* c
     }
     uint32_t before = g_current;
     g_mapCell = cell;
+    PathCost_OnCell(cell);
     int n = ApplyCell(cell);
     if (n) Log("movement_cell_size: map grid %d has %.4f-unit cells; movement-range overlay set to it (%d of %d sites, was %.4f)",
                g_grids, cell / 1048576.0, n, kSiteCount, before / 1048576.0);

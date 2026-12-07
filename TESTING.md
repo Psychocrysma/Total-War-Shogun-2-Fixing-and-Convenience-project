@@ -192,6 +192,18 @@ Needs the Hokkaido add-on build with the redrawn minimap. Set `minimap_debug_log
 - Plain Expanded Japan without Hokkaido: the log says `equals CA's, left as is` and the minimap is as before.
 - `minimap_area=off`: the Hokkaido minimap is squeezed and misaligned again.
 
+## 14. Path search and castle capture on enlarged maps (new in 0.9.1)
+
+Needs the Expanded Japan 200% map.
+- Log at campaign start: `path_cost_cell_scale: movement grid has 4.0000-unit cells ...` and
+  `... searches shorter than one cell keep the game's prices (guard installed)`.
+- Move orders: the arrow should take direct routes, not wide arcs before the destination.
+- End a few turns where AI clans assault castles: every castle an army wins should be taken
+  (banner changes, the defender loses the region). No repeated attacks on an empty castle, no crash.
+- On CA's map the log says the grid has 2.0000-unit cells and nothing changes.
+- The main menu should not show Expanded Japan's "install the TWS2 Fixing project" box; the log says
+  `mod_notice_hide: tws2fix_hide_notice hidden`.
+
 ## What to send back
 
 - `tws2fix.log` after the tests.

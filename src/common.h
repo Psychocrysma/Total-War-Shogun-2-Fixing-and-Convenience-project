@@ -12,7 +12,7 @@
 #define DLog(...) do { if (g_cfg.alt_debug_log) Log(__VA_ARGS__); } while (0)
 #include <string>
 
-#define TWS2FIX_VERSION "0.9.0"
+#define TWS2FIX_VERSION "0.9.1"
 
 // ---- logging ----------------------------------------------------------------
 void LogOpen(const std::wstring& path);
@@ -32,6 +32,8 @@ struct Config {
     std::wstring fots_voice_units;   // unit keys that use the FotS British voice set like the Tercos ([voices])
     bool fots_voice_debug_log = false;
     bool clan_select_exact = true;   // clan selection picks the exact key before a longer key containing it
+    bool mod_notice_hide = true;     // UI components named tws2fix_hide* (a mod's "install this library" notice) stay hidden
+    bool path_cost_cell_scale = true; // price a path search's first/last step by the grid's real cell size
     float ui_scale = 0.0f;           // >1.0 enlarges the UI by that factor (0 = off); ignored when ui_scale_auto
     bool  ui_scale_auto = true;      // "auto": UI the size it has at 1920x1080, whatever the resolution (off at <=1080p)
     bool ui_scale_rt = true;         // mode 1 only: also detour the overlay-target size helper
@@ -97,6 +99,13 @@ void PatchAgentChance_Install(); // signed clamp for agent action success chance
 void PatchUIScale_Install();     // UI scaling via the engine's UI rect (engine bytes + detour)
 void PatchUIScale_OnResolution(int w, int h);
 void PatchMoveCell_Install();    // movement-range overlay cell size (engine bytes)
+void PatchPathCost_Install();    // path search step costs on enlarged maps (src/patch_pathcost.cpp)
+void PathCost_OnCell(uint32_t cellFixed); // movement grid's cell size, from patch_movecell's grid hook
+float PathCost_Scale();                   // k now (1 when off)
+long PathCost_ShortSearches();            // searches shorter than one cell that kept the game's prices
+float PathCost_Suspend();                 // k = 1 until PathCost_Resume (unused here; kept with the file)
+void PathCost_Resume(float k);
+void PatchNotice_Install();      // hide mods' "install this library" notices (src/patch_notice.cpp)
 void PatchMinimap_Install();      // campaign minimap follows the theatre box (src/patch_minimap.cpp)
 void PatchUnitVoices_Install();  // European voice set for listed unit keys (engine hooks)
 void PatchUnitVoices_Remove();
