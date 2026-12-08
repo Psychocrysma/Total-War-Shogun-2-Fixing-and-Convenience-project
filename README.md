@@ -32,7 +32,7 @@ installs its own hooks when the launcher (`shogun2.exe`) asks the engine for its
 after the engine is fully loaded and before it runs any code, so the hooks are in place for the first
 window the game creates.
 
-## Patches in this build (0.9.1)
+## Patches in this build (0.9.2)
 
 | Key in `tws2fix.ini` | Default | What it does |
 | --- | --- | --- |
@@ -47,6 +47,7 @@ window the game creates.
 | `s2fix_compat` | on | Works alongside DudeCmonMan's s2fix: gives way to its borderless mode and cursor clip, and leaves alone the window functions its borderless mode needs. See "Using it with s2fix" below. |
 | `path_cost_cell_scale` | on | Path search on enlarged maps. See "Path search on enlarged maps" below. |
 | `mod_notice_hide` | on | A mod can show a notice only to players without this library (Expanded Japan's "install the TWS2 Fixing project" box on the main menu) by naming its UI component `tws2fix_hide…`. With this on, such components stay hidden: the engine's "must this component stay hidden" test (`FUN_10fa0f50`, which hides the multiplayer chat panels) also answers yes for those names. Confirmed in game. |
+| `update_check` | on | Once per start, a background thread asks GitHub's public API for this project's latest release number. If it is newer than the installed build, a mod's main-menu component named `tws2fix_show_update…` is shown (its layout keeps it hidden, so players without this library, or with an older one, never see it). Nothing about the player is sent; the request carries only the user agent `TWS2-Fixing-Project/<version>`. The answer is kept in `tws2fix_update.txt`, so the notice also shows offline. Offline or on any error: one log line, nothing else; the game never waits for it. `0` = no request at all. |
 | `vram_mb` | 0 (off) | Overrides the video-memory total the renderer budgets its textures from. The engine has a debug variable `force_total_video_memory` that replaces the device query when non-zero; this writes the configured figure (MB, max 4095) into it before the device is created. A 32-bit process is usually told ~2.9 GB whatever the card. |
 | `log` | on | Writes `tws2fix.log`. Keep it on while testing; it records every window the engine creates and every patch applied. |
 
@@ -188,7 +189,7 @@ Linux cross-build: `apt install gcc-mingw-w64-i686 g++-mingw-w64-i686` then `./b
 - `src/patch_unitvoices.cpp` — European voice set for listed unit keys
 - `src/patch_minimap.cpp` — campaign minimap area from the map's theatre box
 - `src/patch_pathcost.cpp` — path search step costs on enlarged maps
-- `src/patch_notice.cpp` — hiding mods' "install this library" notices
+- `src/patch_notice.cpp` — hiding mods' "install this library" notices, and the update check that shows their "update available" notice
 - `src/patch_movecell.cpp` — movement range on rescaled campaign maps
 - `src/patch_altinput.cpp`, `src/patch_altmove.cpp` — Alt group-move (input swap and block placement)
 - `src/patch_uidiag.cpp` — diagnostics for the battle drag-selection box

@@ -204,6 +204,17 @@ Needs the Expanded Japan 200% map.
 - The main menu should not show Expanded Japan's "install the TWS2 Fixing project" box; the log says
   `mod_notice_hide: tws2fix_hide_notice hidden`.
 
+## 15. Update notice (new in 0.9.2)
+
+Needs a mod with an update box (Expanded Japan's main menu, from the version that has it).
+- Log: `update_check: ON ...`, then a few seconds later either
+  `update_check: latest release vX (checked now); this build 0.9.2 is up to date` or
+  `update_check: newer release vX on GitHub ...`.
+- Up to date: no update box on the main menu. To see it, put `v9.9.9` in `tws2fix_update.txt` in the
+  game folder and start the game offline: the box shows and the log says `tws2fix_show_update... shown`.
+- Offline: no crash, no delay; the log says `no connection to GitHub`.
+- `update_check=0`: no request, the box never shows.
+
 ## What to send back
 
 - `tws2fix.log` after the tests.

@@ -12,7 +12,7 @@
 #define DLog(...) do { if (g_cfg.alt_debug_log) Log(__VA_ARGS__); } while (0)
 #include <string>
 
-#define TWS2FIX_VERSION "0.9.1"
+#define TWS2FIX_VERSION "0.9.2"
 
 // ---- logging ----------------------------------------------------------------
 void LogOpen(const std::wstring& path);
@@ -32,6 +32,7 @@ struct Config {
     std::wstring fots_voice_units;   // unit keys that use the FotS British voice set like the Tercos ([voices])
     bool fots_voice_debug_log = false;
     bool clan_select_exact = true;   // clan selection picks the exact key before a longer key containing it
+    bool update_check = true;        // ask GitHub for the latest release at start-up; a mod's tws2fix_show_update* component shows if newer
     bool mod_notice_hide = true;     // UI components named tws2fix_hide* (a mod's "install this library" notice) stay hidden
     bool path_cost_cell_scale = true; // price a path search's first/last step by the grid's real cell size
     float ui_scale = 0.0f;           // >1.0 enlarges the UI by that factor (0 = off); ignored when ui_scale_auto

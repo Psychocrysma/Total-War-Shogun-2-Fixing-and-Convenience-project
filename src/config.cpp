@@ -27,6 +27,7 @@ void ConfigLoad(const std::wstring& ini) {
         g_cfg.fots_voice_units = vbuf;
         g_cfg.fots_voice_debug_log = ReadBool(L"voices", L"fots_voice_debug_log", false, ini);
     }
+    g_cfg.update_check        = ReadBool(L"patches", L"update_check", g_cfg.update_check, ini);
     g_cfg.mod_notice_hide     = ReadBool(L"patches", L"mod_notice_hide", g_cfg.mod_notice_hide, ini);
     g_cfg.path_cost_cell_scale = ReadBool(L"patches", L"path_cost_cell_scale", g_cfg.path_cost_cell_scale, ini);
     g_cfg.clan_select_exact   = ReadBool(L"patches", L"clan_select_exact", g_cfg.clan_select_exact, ini);
