@@ -1,4 +1,4 @@
-# Test checklist for build 0.9.3
+# Test checklist for build 0.9.4
 
 Each test takes a minute. Send back `tws2fix.log` after the last one; it is the main thing I need.
 
@@ -179,18 +179,18 @@ Install s2fix's original-game package beside this DLL and play in DirectX 11 mod
   the drag box and Alt group-move should still follow the cursor.
 - Alt-tab out and back: the cursor should be released and clipped again.
 
-## 13. Campaign minimap on enlarged maps (new in 0.9.0)
+## 13. Campaign minimap on enlarged maps (new in 0.9.0, automatic detection new in 0.9.4)
 
-Needs the Hokkaido add-on build with the redrawn minimap. Set `minimap_debug_log=1` in `[patches]`.
-- Load a campaign. The log should show `minimap_area: theatre box -305.0,-240.0 .. 432.0,196.0 (fixed area ... replaced)`
-  and a list of theatres with `<- the record the minimap reads` next to the main one. If the box shown is
-  not the map's theatre box, send the log: the fix then needs `minimap_area=x0,y0,x1,y1`.
-- Click the minimap on Kyushu, Kanto, Mutsu, Ezo (Matsumae) and eastern Hokkaido (Menashi): the camera
-  should go to the place clicked.
-- Move the camera by dragging and by keyboard: the camera marker should follow, including over Hokkaido.
-- Army and fleet icons and the region highlight on hover should sit on the right land.
-- Plain Expanded Japan without Hokkaido: the log says `equals CA's, left as is` and the minimap is as before.
-- `minimap_area=off`: the Hokkaido minimap is squeezed and misaligned again.
+- Load a campaign on an enlarged map with `minimap_area=auto`. The log should show
+  `minimap_area: region picture ... land regions found, ...% line up ...: it covers ...` and then which area is used.
+- **Click the minimap** in several places, near the edges too: the camera should go to the place clicked.
+  (Confirmed in game with the detection, 0.9.4.)
+- Settlement, port and army icons, the camera frame and the province named when hovering should sit on the right land.
+- Normal-size maps (CA's, Expanded Japan): the log says `the game's fixed area is right for this map's picture, left as
+  is` and the minimap is as before.
+- Fall of the Samurai: the log says `this campaign already follows its theatre box` and the minimap is as before.
+- With `minimap_area=x0,y0,x1,y1`: clicking a settlement's marker moves the camera to that settlement, also near the edges.
+- `minimap_area=off`: an enlarged map's minimap is misaligned again.
 
 ## 14. Path search and castle capture on enlarged maps (new in 0.9.1)
 

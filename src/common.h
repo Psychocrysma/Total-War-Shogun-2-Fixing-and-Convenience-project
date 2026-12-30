@@ -12,7 +12,7 @@
 #define DLog(...) do { if (g_cfg.alt_debug_log) Log(__VA_ARGS__); } while (0)
 #include <string>
 
-#define TWS2FIX_VERSION "0.9.3"
+#define TWS2FIX_VERSION "0.9.4"
 
 // ---- logging ----------------------------------------------------------------
 void LogOpen(const std::wstring& path);

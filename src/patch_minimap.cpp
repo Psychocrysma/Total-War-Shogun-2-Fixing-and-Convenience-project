@@ -3,9 +3,9 @@
 // Two getters on the campaign UI object (the global at 0x11BC8FE4) give the minimap its world rectangle:
 //   FUN_11121990(this, float out[2])  centre (x, y)
 //   FUN_11121a80(this, float out[2])  size (w, h)
-// Every minimap user goes through them: the Lua CampaignUI.TheatreMapDimensions (map_overlay.lua, click to
-// camera, 0x1114DD67/77) and four more call pairs (0x11066662, 0x110B5401, 0x111B64E1, 0x111ED65F), most
-// likely the camera marker, unit and settlement icons and the region overlay.
+// They place what is drawn on the minimap, camera frame included: the Lua CampaignUI.TheatreMapDimensions
+// (0x1114DD67/77) and four more call pairs (0x11066662, 0x110B5401, 0x111B64E1, 0x111ED65F). Clicks do not use
+// them: that script calls TheatreMapDimensionsBL, below.
 // Unless the flag this+0x10DE is set or the campaign key is "jap_boshin" (Fall of the Samurai), both return a
 // fixed area: centre (-22.5, -80), size 540 x 270, i.e. x -292.5..247.5, y -215..55, whatever the map says.
 // Fall of the Samurai instead uses the rectangle of a theatre record: [[[this+0xA98]+0xB0]+0x6E8] points to
@@ -14,16 +14,20 @@
 // (wide string) at +0x5C, rectangle at +0) is what CampaignUI.TheatreMapDimensionsBL (0x1114DE10) reads.
 //
 // This patch wraps both getters. The game's function runs first; then
-//   auto  if the theatre record's rectangle is valid and differs from CA's Sengoku box (-305,-240 .. 270,70),
-//         the minimap uses that rectangle (map mods that enlarge the map: Hokkaido add-on, 200% map).
-//         CA's maps and the normal Expanded Japan map keep the game's fixed area, which their minimap
-//         pictures are drawn for.
+//   auto  works out the area from the map's own region picture (japan_lookup.tga), see DetectArea below. If that
+//         agrees with the game's fixed area, nothing changes; if it agrees with the theatre box, that box is used;
+//         otherwise the detected area is used, for icons, camera frame and clicks alike. Only in campaigns for
+//         which the game itself answers with the fixed area, so Fall of the Samurai is never touched. When the
+//         picture gives no clear answer: the theatre box if it differs from CA's Sengoku box (-305,-240 .. 270,70),
+//         else the game's fixed area.
 //   on    always the theatre record's rectangle (when valid)
-//   x0,y0,x1,y1  this rectangle (for a map whose theatre box is not what its minimap picture covers)
+//   x0,y0,x1,y1  this rectangle, for icons and clicks alike, in every campaign (for a map whose theatre box is
+//         not what its minimap picture covers). The click part was contributed by another Shogun 2 modder.
 //   off   the game's behaviour (the getters are not hooked)
 // minimap_debug_log=1 logs, once per campaign, the theatre table (each theatre's name and box) and which
 // record the minimap reads, so the first in-game run shows whether that record is the map's theatre box.
 #include "common.h"
+#include "minimap_fit.h"
 #include <cmath>
 #include <cstring>
 #include <cstdio>
@@ -90,37 +94,122 @@ void LogTheatres(void* self, const float* used) {
     }
 }
 
-// The rectangle the minimap should use, or false to keep the game's answer.
-bool Wanted(void* self, float* rect) {
-    if (g_mode == M_FIXED) { memcpy(rect, g_fixed, 16); return true; }
+// The area the campaign's minimap picture covers, worked out from what the game keeps in memory for the campaign:
+//   theatre record T   +0x78 -> its region picture (japan_lookup.tga: +4 width, +8 height, +0x14 -> one palette index
+//                      per pixel, +0x1C palette size, +0x20 -> palette, 4 bytes a colour), read by FUN_108313d0
+//   campaign B         +0x1498 -> world; world+0x48 -> region list (+0x10 count, +0x14 -> regions)
+//   region             +0x10 -> map data (+0xC type, 0 = land; +0x10 box x0,y0,x1,y1; +0x98 -> its theatre T)
+//                      +0x14 -> database row (+0x1C red, green, blue)
+// The game matches a region to its palette index the same way (FUN_108cb100 / FUN_108d6370). All only read here.
+// CA's pictures cover slightly more than the area the game maps them to; the same margin is taken off.
+constexpr double MARGIN_X = 1.0223, MARGIN_Y = 1.02374;
+const float kGameArea[4] = { -292.5f, -215.0f, 247.5f, 55.0f };
+
+struct Detected { const void* theatre; const void* picture; const void* regions; uint32_t count; float box[4]; bool ok; float area[4]; };
+Detected g_det = {};
+
+bool Near(const float* a, const float* b) {                      // the same area, within 2% of its size
+    const float tx = 0.02f * (b[2] - b[0]), ty = 0.02f * (b[3] - b[1]);
+    return std::fabs(a[0] - b[0]) <= tx && std::fabs(a[2] - b[2]) <= tx && std::fabs(a[1] - b[1]) <= ty && std::fabs(a[3] - b[3]) <= ty;
+}
+
+bool DetectArea(void* self, const float* theatre, float* area) {
+    void *a = nullptr, *b = nullptr, *world = nullptr, *list = nullptr, *pic = nullptr; uint8_t** regs = nullptr; uint32_t count = 0;
+    if (!theatre || !Get(self, 0xA98, &a) || !Get(a, 8, &b) || !Get(b, 0x1498, &world) || !Get(world, 0x48, &list)
+        || !Get(list, 0x10, &count) || !Get(list, 0x14, &regs) || !Get(theatre, 0x78, &pic)) return false;
+    if (g_det.theatre == theatre && g_det.picture == pic && g_det.regions == regs && g_det.count == count && memcmp(g_det.box, theatre, 16) == 0) {
+        if (g_det.ok) memcpy(area, g_det.area, 16);
+        return g_det.ok;
+    }
+    g_det = { theatre, pic, regs, count, {}, false, {} };
+    memcpy(g_det.box, theatre, 16);
+    uint32_t w = 0, h = 0, colours = 0; const uint8_t* px = nullptr; const uint8_t* pal = nullptr;
+    if (!Get(pic, 4, &w) || !Get(pic, 8, &h) || !Get(pic, 0x14, &px) || !Get(pic, 0x1C, &colours) || !Get(pic, 0x20, &pal)
+        || w < 64 || h < 64 || w > 8192 || h > 8192 || colours == 0 || colours > 256 || !Readable(px, w * h) || !Readable(pal, colours * 4)
+        || count == 0 || count > 4096 || !Readable(regs, count * 4)) {
+        Log("minimap_area: no usable region picture (%u x %u, %u colours, %u regions); area not detected", w, h, colours, count);
+        return false;
+    }
+    std::vector<minimapfit::Region> land;
+    for (uint32_t i = 0; i < count; i++) {
+        const uint8_t *map = nullptr, *row = nullptr, *rgb; const void* its = nullptr; int type = -1; float r[4];
+        if (!Get(regs[i], 0x10, &map) || !Get(regs[i], 0x14, &row) || !Get(map, 0xC, &type) || type != 0 || !Get(map, 0x98, &its) || its != theatre) continue;
+        rgb = row + 0x1C;
+        if (!Readable(map + 0x10, 16) || !Readable(rgb, 3)) continue;
+        memcpy(r, map + 0x10, 16);
+        int colour = -1;
+        for (uint32_t c = 0; c < colours && colour < 0; c++) if (memcmp(pal + c * 4, rgb, 3) == 0) colour = static_cast<int>(c);
+        land.push_back({ colour, r[0], r[1], r[2], r[3] });
+    }
+    const minimapfit::Result f = minimapfit::Fit(px, static_cast<int>(w), static_cast<int>(h), land);
+    const double cx = (f.box[0] + f.box[2]) / 2, cy = (f.box[1] + f.box[3]) / 2;
+    const double hw = (f.box[2] - f.box[0]) / 2 / MARGIN_X, hh = (f.box[3] - f.box[1]) / 2 / MARGIN_Y;
+    const float got[4] = { float(cx - hw), float(cy - hh), float(cx + hw), float(cy + hh) };
+    g_det.ok = f.ok && SaneRect(got);
+    Log("minimap_area: region picture %u x %u, %d of %u land regions found, %.0f%% line up (within %.1f / %.1f units): %s %.1f,%.1f .. %.1f,%.1f",
+        w, h, f.regions, static_cast<uint32_t>(land.size()), f.inliers * 100, f.rmsX, f.rmsY, g_det.ok ? "it covers" : f.ok ? "not a usable area" : f.why, got[0], got[1], got[2], got[3]);
+    if (g_det.ok) { memcpy(g_det.area, got, 16); memcpy(area, got, 16); }
+    return g_det.ok;
+}
+
+// The rectangle the minimap should use, or false to keep the game's answer. gameFixed: the game's own answer is its
+// fixed Sengoku area (false in Fall of the Samurai, which already uses the theatre box).
+bool Wanted(void* self, bool gameFixed, float* rect) {
     const float* rec = TheatreRecord(self);
-    float r[4] = {};
+    float r[4] = {}, det[4] = {};
     bool ok = rec != nullptr;
     if (ok) memcpy(r, rec, 16);
     ok = ok && SaneRect(r);
-    bool use = ok && (g_mode == M_ON || !SameRect(r, kCaBox));
+    bool use = ok && (g_mode == M_ON || !SameRect(r, kCaBox)), sure = false;
+    const char* what = "theatre box";
+    if (ok && g_mode == M_AUTO && gameFixed && DetectArea(self, rec, det)) {
+        sure = true;
+        if (Near(det, kGameArea)) use = false;
+        else if (Near(det, r)) use = true;
+        else { use = true; memcpy(r, det, 16); what = "area of the map's own minimap picture"; }
+    }
     if (rec != g_loggedRecord || (ok && !SameRect(r, g_loggedRect))) {
         g_loggedRecord = rec; if (ok) memcpy(g_loggedRect, r, 16);
         if (!rec) Log("minimap_area: no theatre record; the game's fixed area is kept");
         else if (!ok) Log("minimap_area: theatre record %p holds %g,%g .. %g,%g, not a usable box; the game's fixed area is kept", rec, r[0], r[1], r[2], r[3]);
-        else if (use) Log("minimap_area: theatre box %.1f,%.1f .. %.1f,%.1f (fixed area -292.5,-215 .. 247.5,55 replaced)", r[0], r[1], r[2], r[3]);
-        else Log("minimap_area: theatre box %.1f,%.1f .. %.1f,%.1f equals CA's, left as is", r[0], r[1], r[2], r[3]);
+        else if (!gameFixed && g_mode == M_AUTO) Log("minimap_area: this campaign already follows its theatre box %.1f,%.1f .. %.1f,%.1f", r[0], r[1], r[2], r[3]);
+        else if (use) Log("minimap_area: using the %s %.1f,%.1f .. %.1f,%.1f instead of the game's fixed -292.5,-215 .. 247.5,55", what, r[0], r[1], r[2], r[3]);
+        else Log("minimap_area: %s, left as is (theatre box %.1f,%.1f .. %.1f,%.1f)", sure ? "the game's fixed area is right for this map's picture" : "the game's fixed area is kept", r[0], r[1], r[2], r[3]);
         if (g_cfg.minimap_debug_log) LogTheatres(self, rec);
     }
     if (use) memcpy(rect, r, 16);
     return use;
 }
 
+// Everything above runs once per quarter second at most, not on every request.
+struct Answer { void* self; DWORD tick; bool use; float rect[4]; };
+Answer g_answer = {};
+
+bool Area(void* self, float* rect) {
+    if (g_mode == M_FIXED) { memcpy(rect, g_fixed, 16); return true; }
+    const DWORD now = GetTickCount();
+    if (g_answer.self != self || now - g_answer.tick >= 250) {
+        float c[2] = {}, s[2] = {};
+        o_Centre(self, nullptr, c); o_Size(self, nullptr, s);
+        const bool gameFixed = c[0] == -22.5f && c[1] == -80.0f && s[0] == 540.0f && s[1] == 270.0f;
+        Answer a = { self, now, false, {} };
+        a.use = Wanted(self, gameFixed, a.rect);
+        g_answer = a;
+    }
+    if (g_answer.use) memcpy(rect, g_answer.rect, 16);
+    return g_answer.use;
+}
+
 float* __fastcall my_Centre(void* self, void* edx, float* out) {
     float* r = o_Centre(self, edx, out);
     float box[4];
-    if (out && Wanted(self, box)) { out[0] = box[0] + (box[2] - box[0]) * 0.5f; out[1] = box[1] + (box[3] - box[1]) * 0.5f; }
+    if (out && Area(self, box)) { out[0] = box[0] + (box[2] - box[0]) * 0.5f; out[1] = box[1] + (box[3] - box[1]) * 0.5f; }
     return r;
 }
 float* __fastcall my_Size(void* self, void* edx, float* out) {
     float* r = o_Size(self, edx, out);
     float box[4];
-    if (out && Wanted(self, box)) { out[0] = box[2] - box[0]; out[1] = box[3] - box[1]; }
+    if (out && Area(self, box)) { out[0] = box[2] - box[0]; out[1] = box[3] - box[1]; }
     return r;
 }
 
@@ -134,6 +223,35 @@ bool ParseMode() {
     return false;
 }
 
+// Clicks get the area from CampaignUI.TheatreMapDimensionsBL (FUN_1114DE10), which reads the theatre
+// record and not the two getters. Its one record lookup (the call at 0x1114DE64) goes through here and gets
+// a copy of the record with the area the icons use (set by hand or detected). The real record is never written.
+constexpr uint32_t RVA_CLICK_CALL = 0x0114DE64, RVA_FIND_THEATRE = 0x008EEF50, RVA_CAMPAIGN_UI = 0x01BC8FE4;
+typedef void* (__fastcall *FindTheatreFn)(void* list, void* edx, void* name);
+FindTheatreFn o_FindTheatre = nullptr;
+
+void* __fastcall my_FindTheatre(void* list, void* edx, void* name) {
+    static uint8_t copy[0xA0];                                  // one theatre record; the caller reads it at once
+    void* rec = o_FindTheatre(list, edx, name);
+    if (!rec || !Readable(rec, sizeof(copy))) return rec;
+    float box[4];
+    void* self = *reinterpret_cast<void**>(g_engine.base + RVA_CAMPAIGN_UI);    // the caller has just used it too
+    if (g_mode != M_FIXED && (!self || TheatreRecord(self) != rec)) return rec;
+    if (!Area(self, box)) return rec;
+    memcpy(copy, rec, sizeof(copy));
+    memcpy(copy, box, 16);                                      // x0, y0, x1, y1
+    return copy;
+}
+
+bool InstallClickArea(uint8_t* base) {
+    uint8_t* call = base + RVA_CLICK_CALL;
+    int32_t rel; memcpy(&rel, call + 1, 4);
+    if (call[0] != 0xE8 || call + 5 + rel != base + RVA_FIND_THEATRE) return false;
+    o_FindTheatre = reinterpret_cast<FindTheatreFn>(base + RVA_FIND_THEATRE);
+    rel = static_cast<int32_t>(reinterpret_cast<uint8_t*>(my_FindTheatre) - (call + 5));
+    return WriteCode(call + 1, &rel, 4);
+}
+
 } // namespace
 
 void PatchMinimap_Install() {
@@ -144,9 +262,10 @@ void PatchMinimap_Install() {
     if (memcmp(base + RVA_CENTRE, kHead, sizeof(kHead)) || memcmp(base + RVA_SIZE, kHead, sizeof(kHead))) { Log("minimap_area: getter bytes differ; NOT applied"); return; }
     o_Centre = reinterpret_cast<GetterFn>(InstallDetour(base + RVA_CENTRE, reinterpret_cast<void*>(my_Centre), sizeof(kHead)));
     o_Size   = reinterpret_cast<GetterFn>(InstallDetour(base + RVA_SIZE,   reinterpret_cast<void*>(my_Size),   sizeof(kHead)));
+    if (g_mode != M_ON && o_Centre && o_Size && !InstallClickArea(base)) Log("minimap_area: click lookup bytes differ; clicks keep the theatre box");
     if (g_mode == M_FIXED)
         Log("minimap_area: %s - the minimap uses %.1f,%.1f .. %.1f,%.1f from tws2fix.ini", (o_Centre && o_Size) ? "on" : "FAILED", g_fixed[0], g_fixed[1], g_fixed[2], g_fixed[3]);
     else
-        Log("minimap_area: %s (%s) - the minimap follows the map's theatre box%s", (o_Centre && o_Size) ? "on" : "FAILED",
-            g_mode == M_AUTO ? "auto" : "on", g_mode == M_AUTO ? " when it differs from CA's" : "");
+        Log("minimap_area: %s (%s) - %s", (o_Centre && o_Size) ? "on" : "FAILED", g_mode == M_AUTO ? "auto" : "on",
+            g_mode == M_AUTO ? "the area is worked out from the map's own minimap picture" : "the minimap follows the map's theatre box");
 }
