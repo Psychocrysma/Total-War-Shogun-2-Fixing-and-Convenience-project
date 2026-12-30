@@ -62,6 +62,7 @@ void InstallAll(const char* how) {
     PatchMinimap_Install();
     PatchPathCost_Install();
     PatchNotice_Install();
+    PatchTradeCrash_Install();
     PatchBattle_Install();
     PatchBattleRules_Install();
     PatchAltMove_Install();

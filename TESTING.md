@@ -1,4 +1,4 @@
-# Test checklist for build 0.9.0
+# Test checklist for build 0.9.3
 
 Each test takes a minute. Send back `tws2fix.log` after the last one; it is the main thing I need.
 
@@ -208,12 +208,21 @@ Needs the Expanded Japan 200% map.
 
 Needs a mod with an update box (Expanded Japan's main menu, from the version that has it).
 - Log: `update_check: ON ...`, then a few seconds later either
-  `update_check: latest release vX (checked now); this build 0.9.2 is up to date` or
+  `update_check: latest release vX (checked now); this build X is up to date` or
   `update_check: newer release vX on GitHub ...`.
 - Up to date: no update box on the main menu. To see it, put `v9.9.9` in `tws2fix_update.txt` in the
   game folder and start the game offline: the box shows and the log says `tws2fix_show_update... shown`.
 - Offline: no crash, no delay; the log says `no connection to GitHub`.
 - `update_check=0`: no request, the box never shows.
+
+## 16. End-turn crash with a destroyed trade partner (new in 0.9.3)
+
+- Log at start: `trade_crash_fix: ON ...`.
+- Best test: a save that crashes at end turn with `empire.retail.dll` offset `0x288E80` (exception
+  `0xC0000005`). With this build the turn should end; with 0.9.2 it should still crash.
+- Without such a save: play on for several turns while AI clans are being destroyed. AI clans should still
+  make trade agreements with each other as usual.
+- An end-turn crash at another offset is a different one: please send the details.
 
 ## What to send back
 

@@ -12,7 +12,7 @@
 #define DLog(...) do { if (g_cfg.alt_debug_log) Log(__VA_ARGS__); } while (0)
 #include <string>
 
-#define TWS2FIX_VERSION "0.9.2"
+#define TWS2FIX_VERSION "0.9.3"
 
 // ---- logging ----------------------------------------------------------------
 void LogOpen(const std::wstring& path);
@@ -107,6 +107,7 @@ long PathCost_ShortSearches();            // searches shorter than one cell that
 float PathCost_Suspend();                 // k = 1 until PathCost_Resume (unused here; kept with the file)
 void PathCost_Resume(float k);
 void PatchNotice_Install();      // hide mods' "install this library" notices (src/patch_notice.cpp)
+void PatchTradeCrash_Install();  // end-turn crash: AI trade with a just-destroyed faction (src/patch_tradecrash.cpp)
 void PatchMinimap_Install();      // campaign minimap follows the theatre box (src/patch_minimap.cpp)
 void PatchUnitVoices_Install();  // European voice set for listed unit keys (engine hooks)
 void PatchUnitVoices_Remove();

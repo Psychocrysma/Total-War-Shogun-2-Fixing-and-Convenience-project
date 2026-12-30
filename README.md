@@ -32,7 +32,7 @@ installs its own hooks when the launcher (`shogun2.exe`) asks the engine for its
 after the engine is fully loaded and before it runs any code, so the hooks are in place for the first
 window the game creates.
 
-## Patches in this build (0.9.2)
+## Patches in this build (0.9.3)
 
 | Key in `tws2fix.ini` | Default | What it does |
 | --- | --- | --- |
@@ -73,6 +73,16 @@ replays only** — a changed simulation desyncs multiplayer. `battle_fixes=0` tu
 | `fix_single_unit_group` | G, Ctrl+G and Ctrl+number refuse a single unit; the fix lets one unit form a soft or locked group. |
 | `fix_guard_mode` | Missile units in guard mode chase a target that left their range and keep shooting at shattered units. |
 | `fix_kneel_fire` | Fall of the Samurai: units with Kneel Fire on refuse every move order. |
+
+### End-turn crash with a destroyed trade partner (new in 0.9.3, always on)
+
+The game crashes during the AI turns with an access violation reading `0x00000008` in `empire.retail.dll` at offset `0x288E80`.
+
+- **Cause.** The AI's trade behaviour (`FUN_109e2ed0`) asks two questions about each possible partner: is our attitude to it at least 0.25 (`FUN_10b18a20`), or else between -0.25 and 0.25 (`FUN_10b25870`)? Both look the partner up in the clan's attitude table with `FUN_10b21440`, which returns NULL when the faction has no entry, and both read the attitude from the result without checking it. A faction destroyed moments earlier has no entry.
+- **Fix.** Both functions test the result. No entry means "no", through the functions' own exits, and the AI goes on to the next partner. Attitudes that exist are compared exactly as before. 15 and 17 bytes, same length, all checked first; both places are patched or neither.
+- **Tested.** Found, traced and reported with the byte patch by a Shogun 2 modder, whose save crashed four times out of four. `test/trade_crash_check.cpp` runs the engine's own code under Wine: the trade loop's checks crash at that address without the fix and move on to the next partner with it, and both functions answer as before for every attitude tried. Not yet confirmed in a running campaign.
+
+Some 27 other places in the AI use the same lookup without a check right after it. No crash is known from them, so they are left alone; if you still get an end-turn crash at `0x288E80`, please report it with the crash details.
 
 ### Path search on enlarged maps (new in 0.9.1, `path_cost_cell_scale`)
 
@@ -190,6 +200,7 @@ Linux cross-build: `apt install gcc-mingw-w64-i686 g++-mingw-w64-i686` then `./b
 - `src/patch_minimap.cpp` — campaign minimap area from the map's theatre box
 - `src/patch_pathcost.cpp` — path search step costs on enlarged maps
 - `src/patch_notice.cpp` — hiding mods' "install this library" notices, and the update check that shows their "update available" notice
+- `src/patch_tradecrash.cpp` — end-turn crash when the AI considers trade with a destroyed faction (engine byte patch, with addresses)
 - `src/patch_movecell.cpp` — movement range on rescaled campaign maps
 - `src/patch_altinput.cpp`, `src/patch_altmove.cpp` — Alt group-move (input swap and block placement)
 - `src/patch_uidiag.cpp` — diagnostics for the battle drag-selection box
@@ -200,7 +211,8 @@ Linux cross-build: `apt install gcc-mingw-w64-i686 g++-mingw-w64-i686` then `./b
 - `src/config.cpp`, `src/log.cpp` — `tws2fix.ini` and `tws2fix.log`
 - `test/` — a stub launcher and stub engine used to smoke-test the loader under Wine; `real_engine_check.cpp`
   (every engine patch site checked against the real `empire.retail.dll`); and checks that run the real engine's code
-  for individual fixes: `clan_select_check.cpp`, `unit_voices_check.cpp`, `s2fix_compat_check.cpp`, `minimap_check.cpp`
+  for individual fixes: `clan_select_check.cpp`, `unit_voices_check.cpp`, `s2fix_compat_check.cpp`, `minimap_check.cpp`,
+  `trade_crash_check.cpp`
 
 ## Related projects
 
