@@ -12,7 +12,7 @@ def write(out, ptype, root):
             files.append((rel, open(p, 'rb').read()))
     files.sort()
     idx = b''.join(struct.pack('<I', len(d)) + rel.encode('latin1') + b'\0' for rel, d in files)
-    hdr = b'PFH3' + struct.pack('<IIIII', TYPES[ptype], 0, 0, len(files), len(idx)) + struct.pack('<Q', 0)
+    hdr = b'PFH3' + struct.pack('<IIIII', TYPES[ptype], 0, 0, len(files), len(idx)) + struct.pack('<Q', 134430624000000000)   # a real date: with 0 the game shows none of the pack's images
     with open(out, 'wb') as o:
         o.write(hdr); o.write(idx)
         for rel, d in files: o.write(d)

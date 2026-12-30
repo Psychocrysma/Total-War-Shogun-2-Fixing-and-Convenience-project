@@ -51,6 +51,12 @@ window the game creates.
 | `vram_mb` | 0 (off) | Overrides the video-memory total the renderer budgets its textures from. The engine has a debug variable `force_total_video_memory` that replaces the device query when non-zero; this writes the configured figure (MB, max 4095) into it before the device is created. A 32-bit process is usually told ~2.9 GB whatever the card. |
 | `log` | on | Writes `tws2fix.log`. Keep it on while testing; it records every window the engine creates and every patch applied. |
 
+## For modders: tell your players about the DLL
+
+If your mod needs this library, it can show an "install the DLL" box and an "update available" box on the main menu.
+Ready-made files, a script and two guides (one for you, one to give to an AI assistant) are in
+[`for_modders/update_notice`](for_modders/update_notice/README.md).
+
 ## Battle fixes (from ShakuEight's Shogun2-fix)
 
 [ShakuEight/Shogun2-fix](https://github.com/ShakuEight/Shogun2-fix) is an Apache-2.0 project of battle-engine fixes
