@@ -12,7 +12,7 @@
 #define DLog(...) do { if (g_cfg.alt_debug_log) Log(__VA_ARGS__); } while (0)
 #include <string>
 
-#define TWS2FIX_VERSION "0.9.4"
+#define TWS2FIX_VERSION "0.9.5"
 
 // ---- logging ----------------------------------------------------------------
 void LogOpen(const std::wstring& path);
@@ -67,6 +67,7 @@ struct Config {
     bool ai_difficulty_accuracy = true;     // vanilla AI missile accuracy bonus on Hard / Very Hard (0 = removed)
     bool projectile_sound_priority = true;  // firing sound chosen by weapon before unit (fixes cannon sounds on guns/bows)
     bool fear_stacking = true;              // fear from effects = their total (vanilla: flat 4 if non-zero)
+    bool kneel_fire_three_ranks = false;    // Kneel Fire: three ranks fire instead of two (gameplay option, off = vanilla)
     bool battle_rules_debug_log = false;    // diagnostics for the battle rule fixes      // rotation per pixel of mouse travel, in 1/65536 turn units
 };
 extern Config g_cfg;

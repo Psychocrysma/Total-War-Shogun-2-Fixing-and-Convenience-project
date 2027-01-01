@@ -32,7 +32,7 @@ installs its own hooks when the launcher (`shogun2.exe`) asks the engine for its
 after the engine is fully loaded and before it runs any code, so the hooks are in place for the first
 window the game creates.
 
-## Patches in this build (0.9.4)
+## Patches in this build (0.9.5)
 
 | Key in `tws2fix.ini` | Default | What it does |
 | --- | --- | --- |
@@ -65,7 +65,9 @@ fixes are ported into this library (`src/shaku/`, attribution in each file and i
 `[battle]` section of `tws2fix.ini`, all on by default. Every fix byte-checks its own patch sites against the
 analysed build before writing anything and installs nothing on a difference; several carry run-time self-checks
 that switch the fix off for the session on failure. **They change the battle simulation: single player and
-replays only** — a changed simulation desyncs multiplayer. `battle_fixes=0` turns the whole section off.
+replays only** — a changed simulation desyncs multiplayer. `battle_fixes=0` turns the whole section off,
+including the battle rule fixes and the Alt group-move below. (Before 0.9.5 it left `projectile_sound_priority`,
+`fear_stacking`, `ai_difficulty_accuracy=0` and `alt_group_move` on; on older versions set those keys by hand.)
 
 | Key | Fix |
 | --- | --- |
@@ -145,6 +147,7 @@ Written for this project (`src/patch_battlerules.cpp`), single player only like 
 | `ai_difficulty_accuracy` | 1 (vanilla) | On Hard, Very Hard and Legendary the AI's missile units shoot more accurately: the engine multiplies an AI unit's core marksmanship by 1.3 (Hard) or 1.5 (Very Hard and Legendary), ships by 1.15 / 1.3 (`FUN_1043d500`), and adds +20 / +30 projectile marksmanship (`FUN_104646c0`). Both feed the chance to hit and the kill chance. `0` removes that bonus and keeps the AI's other difficulty effects (melee +2 / +4, campaign handicaps). |
 | `projectile_sound_priority` | 1 | The firing sound comes from `sound_bank_projectile_fire.xml`, scored by gun type (weight 4), shot type (1), distance, game mode and unit (10) in `FUN_10cc71b0`. A listed but different gun or shot type only loses points, so an entry made for a unit's cannon outscores the right matchlock, bow or torch entry when that unit fires its other weapon. The fix ranks entries that accept the projectile's gun and shot type above those that exclude it; otherwise the game's own scoring decides. |
 | `fear_stacking` | 1 | Fear from traits, ancillaries, skills and effect bundles reaches a unit as the unit-record bonus `scares_men`. The battle unit builder (`FUN_10151f10`) only tests the total for zero: any non-zero total gives the flat morale-table fear of 4, and +1 from one source and −1 from another cancel to no fear. The fix makes the unit's fear the total itself (three +1 traits = 3; 0 or less = none). Fear that comes from a unit's own attributes is not touched. |
+| `kneel_fire_three_ranks` | 0 (vanilla) | New in 0.9.5, a gameplay option rather than a fix. With Kneel Fire the game lets two ranks fire: the front rank kneels, the second stands. `1` lets the third rank fire too, standing. It is one number in the kneel fire task's constructor (`FUN_10128460`, `push 2` becomes `push 3`); who kneels is decided separately (`FUN_101afda0`, rank 0 only). It counts for every unit that uses Kneel Fire, the AI's too, and needs a unit at least three ranks deep. Units set to fire with all ranks already shoot with every man and do not change. Fire by Rank is not touched. In a Fall of the Samurai custom battle (two units of 150, three ranks deep) all three ranks fired and no man fell to his own unit's shots, but the third rank fired about 35 to 60% as often as the other two: men hold their fire when someone stands in the way. |
 | `battle_rules_debug_log` | 0 | Logs the difficulty values the missile code sees, every changed firing-sound choice, and which battle-AI state each army group enters (for the naval defender AI investigation). |
 
 The port keeps each fix's logic unchanged and removes ShakuEight's development scaffolding (toggle keys, tones,
@@ -209,7 +212,7 @@ Linux cross-build: `apt install gcc-mingw-w64-i686 g++-mingw-w64-i686` then `./b
 - `src/patch_clanselect.cpp` — clan selection by exact key (detour of the faction lookup, with addresses)
 - `src/patch_campaign.cpp` — settlement and tree render boxes and video-memory override (engine bytes, with addresses)
 - `src/patch_battle.cpp` — registry of the battle fixes, gated by the `[battle]` keys
-- `src/patch_battlerules.cpp` — AI difficulty accuracy, firing-sound selection and fear stacking
+- `src/patch_battlerules.cpp` — AI difficulty accuracy, firing-sound selection, fear stacking and three-rank kneel fire
 - `src/patch_unitvoices.cpp` — European voice set for listed unit keys
 - `src/patch_minimap.cpp` — campaign minimap area from the map's theatre box
 - `src/patch_pathcost.cpp` — path search step costs on enlarged maps
@@ -227,7 +230,7 @@ Linux cross-build: `apt install gcc-mingw-w64-i686 g++-mingw-w64-i686` then `./b
 - `test/` — a stub launcher and stub engine used to smoke-test the loader under Wine; `real_engine_check.cpp`
   (every engine patch site checked against the real `empire.retail.dll`); and checks that run the real engine's code
   for individual fixes: `clan_select_check.cpp`, `unit_voices_check.cpp`, `s2fix_compat_check.cpp`, `minimap_check.cpp`,
-  `trade_crash_check.cpp`
+  `trade_crash_check.cpp`, `kneel_ranks_check.cpp`; `battle_switch_check.cpp` lists every place the DLL changes
 
 ## Related projects
 

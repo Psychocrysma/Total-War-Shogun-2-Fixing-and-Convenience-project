@@ -1,7 +1,7 @@
 // Exercises patch_notice.cpp's update check without the engine: version parsing, the cache file,
 // the show/hide answers for a fake component, and the GitHub request (offline or online).
 // Build (from the project folder): i686-w64-mingw32-g++ -std=c++17 -O1 -static -Isrc -o update_check.exe test/update_check.cpp ; run with wine
-// The version checks assume TWS2FIX_VERSION 0.9.4; update them with the version.
+// The version checks assume TWS2FIX_VERSION 0.9.5; update them with the version.
 #include "../src/patch_notice.cpp"
 #include <cstdarg>
 Config g_cfg; EngineInfo g_engine;
@@ -19,10 +19,10 @@ int main(int argc, char** argv) {
     }
     int bad = 0;
     auto check = [&](bool ok, const char* what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what); if (!ok) bad++; };
-    check(IsNewer("v0.9.5"), "v0.9.5 newer than 0.9.4");
+    check(IsNewer("v0.9.6"), "v0.9.6 newer than 0.9.5");
     check(IsNewer("v0.10.0"), "v0.10.0 newer");
     check(IsNewer("v1.0"), "v1.0 newer");
-    check(!IsNewer("v0.9.4"), "v0.9.4 (this build) not newer");
+    check(!IsNewer("v0.9.5"), "v0.9.5 (this build) not newer");
     check(!IsNewer("v0.8.9"), "v0.8.9 not newer");
     check(!IsNewer("garbage"), "garbage not newer");
     char t[32];
@@ -40,7 +40,7 @@ int main(int argc, char** argv) {
     std::wstring cp = CachePath();
     WriteCache(cp, "v0.8.9"); ReadCache(cp);
     check(!g_updateAvailable, "older cached tag: no notice");
-    WriteCache(cp, "v0.9.5"); ReadCache(cp);
+    WriteCache(cp, "v0.9.6"); ReadCache(cp);
     check(g_updateAvailable && my_IsHidden(&c.name) == false && c.visible == 1, "newer cached tag: update box shown");
     DeleteFileW(cp.c_str());
     // the network request itself (whatever the network state): must return, never crash

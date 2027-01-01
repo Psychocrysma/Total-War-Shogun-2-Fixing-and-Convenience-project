@@ -34,7 +34,7 @@ Entry g_fixes[] = {
 }
 
 void PatchBattle_Install() {
-    if (!g_cfg.battle_fixes) { Log("battle fixes: off (battle_fixes=0)"); return; }
+    if (!g_cfg.battle_fixes) { Log("battle fixes: off (battle_fixes=0 - the whole [battle] section is off, everything as in the game)"); return; }
     if (!g_engine.knownBuild && !g_cfg.allow_unknown_build) { Log("battle fixes: skipped, engine build not verified"); return; }
     for (Entry& e : g_fixes) {
         if (!(g_cfg.*e.on)) { Log("%s: off", e.key); continue; }

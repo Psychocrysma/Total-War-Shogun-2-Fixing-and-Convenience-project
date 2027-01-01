@@ -1,4 +1,4 @@
-# Test checklist for build 0.9.4
+# Test checklist for build 0.9.5
 
 Each test takes a minute. Send back `tws2fix.log` after the last one; it is the main thing I need.
 
@@ -229,3 +229,27 @@ Needs a mod with an update box (Expanded Japan's main menu, from the version tha
 - `tws2fix.log` after the tests.
 - For any crash: the Windows "Shogun 2 has stopped working" details if shown, and whether it happened
   before the main menu, at the menu, at campaign load, or in play.
+
+## 16. Kneel Fire with three ranks (new in 0.9.5, off by default)
+
+Confirmed in game on 2027-01-01 (Fall of the Samurai custom battle, two Vermilion Bird Force units of 150, three ranks
+deep, against spearmen; shots counted per rank by a test build): ranks 1 / 2 / 3 fired 221 / 200 / 132 shots in one unit and
+127 / 143 / 49 in the other; the front rank knelt, the others stood; no losses before the melee; a move order kept Kneel
+Fire on. The engine's own code picks the right men (`test/kneel_ranks_check.cpp`). Still to check in game: a unit four or
+more ranks deep (the fourth must not fire), and firing again after a move.
+
+- Needs a unit that has Kneel Fire: Fall of the Samurai line infantry, guards and marines, or a mod's units. The
+  game's own matchlock units only have Fire by Rank.
+- Set `kneel_fire_three_ranks=1` in `tws2fix.ini`. Log: `kneel_fire_three_ranks: ON ...`.
+- Custom battle, one line infantry unit drawn out 4 ranks deep, Kneel Fire on, an enemy walking into range:
+  the front rank kneels, the second and third stand, all three shoot, the fourth does not.
+- Watch the third rank: how often it holds its fire because a man stands in the way, and whether men fall to
+  their own unit's shots.
+- Casualties, a move order with Kneel Fire on, and switching Kneel Fire off and on: still three ranks afterwards.
+- `kneel_fire_three_ranks=0`: two ranks fire, as in the game.
+
+## 17. Battle master switch (fixed in 0.9.5)
+
+- `battle_fixes=0`: the log says `battle fixes: off (... the whole [battle] section is off ...)`, then
+  `projectile_sound_priority: off`, `fear_stacking: off`, `kneel_fire_three_ranks: off` and `alt_group_move: off`.
+  Alt + left button in a battle behaves as in the game.

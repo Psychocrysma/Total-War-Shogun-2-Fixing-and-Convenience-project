@@ -78,5 +78,15 @@ void ConfigLoad(const std::wstring& ini) {
     g_cfg.ai_difficulty_accuracy    = ReadBool(L"battle", L"ai_difficulty_accuracy", g_cfg.ai_difficulty_accuracy, ini);
     g_cfg.projectile_sound_priority = ReadBool(L"battle", L"projectile_sound_priority", g_cfg.projectile_sound_priority, ini);
     g_cfg.fear_stacking             = ReadBool(L"battle", L"fear_stacking", g_cfg.fear_stacking, ini);
+    g_cfg.kneel_fire_three_ranks    = ReadBool(L"battle", L"kneel_fire_three_ranks", g_cfg.kneel_fire_three_ranks, ini);
     g_cfg.battle_rules_debug_log    = ReadBool(L"battle", L"battle_rules_debug_log", false, ini);
+    if (!g_cfg.battle_fixes) {       // the master switch covers the whole [battle] section: everything as in the game
+        g_cfg.alt_group_move = false;
+        g_cfg.ai_difficulty_accuracy = true;      // true = the game's own bonus
+        g_cfg.projectile_sound_priority = false;
+        g_cfg.fear_stacking = false;
+        g_cfg.kneel_fire_three_ranks = false;
+        g_cfg.battle_rules_debug_log = false;
+        g_cfg.alt_debug_log = false;
+    }
 }

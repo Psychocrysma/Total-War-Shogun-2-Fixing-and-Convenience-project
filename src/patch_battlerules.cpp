@@ -43,6 +43,16 @@
 //    The fix stores the total itself as the fear value: three +1 traits give 3, a total of 0 or below
 //    gives none. The unit-attribute fear of units like the warrior monks is handled elsewhere and is
 //    not touched.
+//
+// 4. kneel_fire_three_ranks (gameplay option; default 0 = vanilla).
+//    The fire order of a unit is a task chosen by its firing drill (FUN_10177780, unit +0xED0: 0 = normal
+//    fire, 5 = fire by rank, 6 = kneel fire). Normal and kneel fire share their code: FUN_10155d50 collects
+//    the men of the first N ranks (task +0x20, through FUN_10196b60: men per rank x N, or every man when the
+//    unit's "all ranks fire" flag, +0x260, is set), and each man fires when he is ready. The base constructor
+//    sets N = 1; the kneel fire task's constructor, FUN_10128460, sets N = 2 ("push 2" at 0x10128474).
+//    Which men kneel is a separate question, asked per man: FUN_101afda0 says "kneel" for rank 0 only, so
+//    with N = 3 the front rank kneels and the second and third stand. The option changes that one immediate.
+//    Fire by rank (drill 5) is another task and is not touched.
 #include "common.h"
 #include <cstring>
 
@@ -185,6 +195,30 @@ void InstallFear() {
     Log("fear_stacking: %s - a unit's fear from traits, items, skills and bundles is their total", ok ? "on" : "WRITE FAILED");
 }
 
+// ---------------------------------------------------------------- 4. kneel fire: three ranks
+constexpr uint32_t RVA_KNEEL_RANKS = 0x00128474;        // in the kneel fire task's constructor, FUN_10128460
+constexpr uint32_t VA_KNEEL_VTABLE = 0x115BABBC;
+const uint8_t kKneelHead[] = { 0x6A, 0x02, 0x8B, 0xCE, 0xC7, 0x06 };   // push 2; mov ecx,esi; mov [esi],vtable
+const uint8_t kKneelTail[] = { 0xE8, 0xCD, 0x53, 0x03, 0x00 };         // call FUN_1015d850 (task +0x20 = ranks)
+const uint8_t kPoseFn[] = { 0x8B, 0x44, 0x24, 0x04, 0x8B, 0x49, 0x58, 0x8B, 0x90, 0x18, 0x02, 0x00, 0x00,
+                            0x33, 0xC0, 0x39, 0x04, 0x91, 0x0F, 0x94, 0xC0 };   // FUN_101afda0: kneel = (rank == 0)
+
+void InstallKneelRanks() {
+    if (!g_cfg.kneel_fire_three_ranks) { Log("kneel_fire_three_ranks: off (vanilla: two ranks fire)"); return; }
+    uint8_t* p = g_base + RVA_KNEEL_RANKS;
+    uint32_t vt; memcpy(&vt, p + 6, 4);
+    if (memcmp(p, kKneelHead, sizeof(kKneelHead)) != 0 || memcmp(p + 10, kKneelTail, sizeof(kKneelTail)) != 0 ||
+        vt != static_cast<uint32_t>(VA_KNEEL_VTABLE - kPreferred + reinterpret_cast<uintptr_t>(g_base)) ||
+        memcmp(g_base + 0x001AFDA0, kPoseFn, sizeof(kPoseFn)) != 0) {
+        Log("kneel_fire_three_ranks: bytes differ; NOT applied");
+        return;
+    }
+    const uint8_t three = 3;
+    bool ok = WriteCode(p + 1, &three, 1);
+    Log("kneel_fire_three_ranks: %s - Kneel Fire: the front rank kneels, the second and third stand, all three fire",
+        ok ? "ON" : "WRITE FAILED");
+}
+
 // ---------------------------------------------------------------- diagnostics: battle AI army states
 // (battle_rules_debug_log=1) The battle AI runs each army group through a state object; vtables at
 // 0x115EB08C..0x115EB2CC, slot 0 builds the state's plans (FUN_104d15d0 for 0x115EB290 builds an attack
@@ -252,5 +286,6 @@ void PatchBattleRules_Install() {
     InstallAccuracy();
     InstallFireSound();
     InstallFear();
+    InstallKneelRanks();
     if (g_cfg.battle_rules_debug_log) InstallStateDiag();
 }
